@@ -619,6 +619,16 @@ def main():
                 log(f"[WARNING] Could not download thumbnail {thumb_name}: {thumb_err}")
                 local_thumb_path = None
 
+        if not local_thumb_path or not os.path.exists(local_thumb_path):
+            auto_thumb = os.path.join(".", "auto_generated_thumb.jpg")
+            try:
+                subprocess.run(["ffmpeg", "-y", "-ss", "00:00:03", "-i", local_video_path, "-vframes", "1", "-q:v", "2", auto_thumb], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if os.path.exists(auto_thumb):
+                    local_thumb_path = auto_thumb
+                    log(f"Auto-generated crisp 1080p thumbnail from video frame at 3s.")
+            except Exception as auto_err:
+                log(f"[WARNING] Could not auto-generate thumbnail: {auto_err}")
+
         hook = next_item.get("hook", next_item.get("title", ""))
         yt_title = next_item.get("title", hook)
         if "#Shorts" not in yt_title:
