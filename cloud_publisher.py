@@ -193,6 +193,24 @@ def publish_to_facebook_page(meta_cfg, video_path, caption, thumb_path=None):
 def publish_to_instagram_reels(meta_cfg, video_path, caption, thumb_offset_ms=2000):
     ig_id = meta_cfg["instagram_account_id"]
     token = meta_cfg["facebook_page_access_token"]
+
+    # Normalize with +faststart so moov atom is at beginning and audio track is aligned (prevents Meta ProcessingFailedError)
+    faststart_path = os.path.join(".", "ig_faststart.mp4")
+    try:
+        cmd = [
+            "ffmpeg", "-y", "-i", video_path,
+            "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+            "-movflags", "+faststart",
+            faststart_path
+        ]
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if os.path.exists(faststart_path) and os.path.getsize(faststart_path) > 0:
+            video_path = faststart_path
+            log("Normalized video with +faststart for Instagram ingest.")
+    except Exception as norm_err:
+        log(f"[WARNING] Video normalization skipped: {norm_err}")
+
     file_size = os.path.getsize(video_path)
 
     log(f"Publishing to Instagram Reels (@{meta_cfg.get('instagram_username', 'sci.brain')}) with thumb_offset={thumb_offset_ms}ms...")
