@@ -240,6 +240,33 @@ def publish_to_instagram_reels(meta_cfg, video_path, caption, thumb_offset_ms=20
     with open(video_path, "rb") as f:
         r_up = requests.post(upload_uri, headers=headers, data=f)
     if r_up.status_code != 200:
+        log(f"[WARNING] IG upload rejected raw/remuxed stream ({r_up.text}). Re-encoding to constant 30fps H.264 + AAC...")
+        reenc_path = os.path.join(".", "ig_reenc.mp4")
+        try:
+            subprocess.run([
+                "ffmpeg", "-y", "-i", video_path,
+                "-c:v", "libx264", "-profile:v", "high", "-level", "4.0", "-pix_fmt", "yuv420p",
+                "-r", "30", "-g", "60", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+                "-movflags", "+faststart", reenc_path
+            ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+            reenc_size = os.path.getsize(reenc_path)
+            r_init2 = requests.post(init_url, data={
+                "upload_type": "resumable",
+                "media_type": "REELS",
+                "caption": caption,
+                "thumb_offset": str(thumb_offset_ms),
+                "access_token": token
+            })
+            if r_init2.status_code == 200:
+                init2 = r_init2.json()
+                container_id = init2.get("id")
+                upload_uri = init2.get("uri")
+                headers["file_size"] = str(reenc_size)
+                with open(reenc_path, "rb") as f2:
+                    r_up = requests.post(upload_uri, headers=headers, data=f2)
+        except Exception as re_err:
+            log(f"[ERROR] IG fallback re-encode failed: {re_err}")
+    if r_up.status_code != 200:
         log(f"[ERROR] IG upload failed: {r_up.text}")
         return False
 

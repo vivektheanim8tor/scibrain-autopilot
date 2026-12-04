@@ -2,8 +2,8 @@ name: Sci.Brain Daily Autonomous Publisher
 
 on:
   schedule:
-    # Runs reliably every 15 minutes 24/7 (cloud_publisher.py checks target time)
-    - cron: '*/15 * * * *'
+    # Off-peak staggered schedule twice hourly during active IST hours (09:37 AM - 12:07 AM IST) to avoid :00/:15/:30/:45 runner drops
+    - cron: '7,37 4-18 * * *'
   workflow_dispatch:
     inputs:
       force:
